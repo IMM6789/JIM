@@ -90,7 +90,7 @@ let entries = migrate(load());
 save(entries);
 
 const newSet = () => ({reps: 10, weight: 0, warmup: false});
-let formSets = [{...newSet(), warmup: true}, newSet(), newSet()];
+let formSets = [{...newSet(), warmup: true}];
 $("date").value = new Date().toLocaleDateString("en-CA");
 
 function renderForm() {
@@ -209,7 +209,7 @@ $("form").addEventListener("submit", ev => {
   save(entries);
   $("exercise").value = "";
   showLast();
-  formSets = [{...newSet(), warmup: true}, newSet(), newSet()];
+  formSets = [{...newSet(), warmup: true}];
   renderForm();
   renderHistory();
 });
