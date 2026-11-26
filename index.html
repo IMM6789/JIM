@@ -10,25 +10,37 @@
 <link rel="manifest" href="manifest.json">
 <title>Lift Log</title>
 <style>
-:root{--bg:#eef0f3;--card:#fff;--ink:#14171c;--mute:#6b7380;--line:#dde1e7;--accent:#2f5bff;--danger:#d63a3a;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#191d23;--ink:#eef0f3;--mute:#8d96a3;--line:#2a3039;--accent:#6f8cff;--danger:#ff6b6b;color-scheme:dark}}
+:root{--bg:#eef0f3;--card:#fff;--ink:#14171c;--mute:#6b7380;--line:#dde1e7;--accent:#2f5bff;--warm:#e08a00;--danger:#d63a3a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#191d23;--ink:#eef0f3;--mute:#8d96a3;--line:#2a3039;--accent:#6f8cff;--warm:#ffb347;--danger:#ff6b6b;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);max-width:560px;margin-inline:auto}
 h1{font-size:28px;margin:20px 0 14px;letter-spacing:-.5px}
 form,.day{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
-input{width:100%;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input[type=text],input[type=date],input[type=number]{width:100%;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
 .full{margin-top:10px}
 button{font:inherit;cursor:pointer}
+.sets{margin-top:14px}
+.setrow{display:grid;grid-template-columns:48px 1fr 1fr auto auto;gap:8px;align-items:end;margin-bottom:10px}
+.setnum{font-weight:600;padding-bottom:11px}
+.wu{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mute);gap:4px;padding-bottom:2px}
+.wu input{width:26px;height:26px;accent-color:var(--warm)}
+.rm{background:none;border:0;color:var(--danger);font-size:22px;padding:0 4px 8px}
+.addset{width:100%;padding:10px;border-radius:10px;border:1px dashed var(--accent);background:none;color:var(--accent);font-weight:600}
 .save{width:100%;margin-top:14px;padding:12px;font-size:17px;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:10px}
 h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
-.entry{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.entry{padding:10px 0;border-top:1px solid var(--line)}
 .entry:first-of-type{border-top:0}
+.top{display:flex;justify-content:space-between;align-items:center}
 .name{font-weight:600}
-.detail{color:var(--mute);font-size:14px;margin-top:2px}
+.line{color:var(--mute);font-size:14px;margin-top:3px}
+.tag{color:var(--warm);font-weight:600}
 .del{background:none;border:0;color:var(--danger);font-size:14px;padding:6px}
+.last{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.last h3{font-size:13px;margin:0 0 6px;color:var(--mute);font-weight:600}
+.last .line{margin-top:2px}
+.copy{margin-top:8px;padding:6px 10px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-size:14px;font-weight:600}
 .tools{display:flex;gap:10px;margin:6px 0 0}
 .tools button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .empty{color:var(--mute);text-align:center;padding:24px 0}
@@ -42,15 +54,13 @@ h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
   <input id="date" type="date" required>
   <div class="full">
     <label for="exercise">Exercise</label>
-    <input id="exercise" list="names" placeholder="e.g. Bench press" autocomplete="off" required>
+    <input id="exercise" type="text" list="names" placeholder="e.g. Bench press" autocomplete="off" required>
     <datalist id="names"></datalist>
   </div>
-  <div class="row">
-    <div><label for="sets">Sets</label><input id="sets" type="number" inputmode="numeric" min="1" value="3" required></div>
-    <div><label for="reps">Reps</label><input id="reps" type="number" inputmode="numeric" min="1" value="10" required></div>
-    <div><label for="weight">Weight (kg)</label><input id="weight" type="number" inputmode="decimal" min="0" step="any" value="0" required></div>
-  </div>
-  <button class="save" type="submit">Save workout</button>
+  <div class="last" id="last" hidden></div>
+  <div class="sets" id="sets"></div>
+  <button class="addset" id="addset" type="button">+ Add set</button>
+  <button class="save" type="submit">Save exercise</button>
 </form>
 
 <div id="history"></div>
@@ -68,10 +78,76 @@ function save(list) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {}
 }
 
-let entries = load();
-$("date").value = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+// Convert old entries (sets as a number) into one object per set
+function migrate(list) {
+  return list.map(e => Array.isArray(e.sets) ? e : {
+    id: e.id, date: e.date, exercise: e.exercise,
+    sets: Array.from({length: e.sets}, () => ({reps: e.reps, weight: e.weight, warmup: false}))
+  });
+}
 
-function render() {
+let entries = migrate(load());
+save(entries);
+
+const newSet = () => ({reps: 10, weight: 0, warmup: false});
+let formSets = [{...newSet(), warmup: true}, newSet(), newSet()];
+$("date").value = new Date().toLocaleDateString("en-CA");
+
+function renderForm() {
+  const box = $("sets");
+  box.innerHTML = "";
+  formSets.forEach((s, i) => {
+    const row = document.createElement("div");
+    row.className = "setrow";
+    row.innerHTML = `
+      <div class="setnum">Set ${i + 1}</div>
+      <div><label>Reps</label><input type="number" inputmode="numeric" min="0" value="${s.reps}" data-f="reps"></div>
+      <div><label>Kg</label><input type="number" inputmode="decimal" min="0" step="any" value="${s.weight}" data-f="weight"></div>
+      <div class="wu"><span>Warm-up</span><input type="checkbox" aria-label="Set ${i + 1} is a warm-up" ${s.warmup ? "checked" : ""} data-f="warmup"></div>
+      ${formSets.length > 1 ? `<button type="button" class="rm" aria-label="Remove set ${i + 1}">×</button>` : "<span></span>"}`;
+    row.querySelectorAll("input").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const f = inp.dataset.f;
+        s[f] = f === "warmup" ? inp.checked : +inp.value;
+      });
+    });
+    const rm = row.querySelector(".rm");
+    if (rm) rm.onclick = () => { formSets.splice(i, 1); renderForm(); };
+    box.appendChild(row);
+  });
+}
+
+function showLast() {
+  const box = $("last");
+  const name = $("exercise").value.trim().toLowerCase();
+  const past = name ? entries.filter(e => e.exercise.toLowerCase() === name) : [];
+  if (!past.length) { box.hidden = true; return; }
+  const e = past.sort((a, b) => a.date === b.date ? b.id - a.id : (a.date < b.date ? 1 : -1))[0];
+  box.innerHTML = "";
+  const h = document.createElement("h3");
+  h.textContent = "Last time: " + new Date(e.date + "T00:00").toLocaleDateString(undefined, {day:"numeric", month:"long", year:"numeric"});
+  box.appendChild(h);
+  e.sets.forEach((st, i) => {
+    const l = document.createElement("div");
+    l.className = "line";
+    l.textContent = `Set ${i + 1}: ${st.reps} × ${st.weight} kg` + (st.warmup ? " (warm-up)" : "");
+    box.appendChild(l);
+  });
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "copy"; b.textContent = "Use these sets";
+  b.onclick = () => { formSets = e.sets.map(x => ({...x})); renderForm(); };
+  box.appendChild(b);
+  box.hidden = false;
+}
+$("exercise").addEventListener("input", showLast);
+
+$("addset").onclick = () => {
+  const last = formSets[formSets.length - 1];
+  formSets.push({reps: last.reps, weight: last.weight, warmup: false});
+  renderForm();
+};
+
+function renderHistory() {
   const box = $("history");
   box.innerHTML = "";
   $("names").innerHTML = [...new Set(entries.map(e => e.exercise))]
@@ -92,20 +168,30 @@ function render() {
     byDate[d].forEach(e => {
       const row = document.createElement("div");
       row.className = "entry";
-      const info = document.createElement("div");
+      const top = document.createElement("div");
+      top.className = "top";
       const n = document.createElement("div"); n.className = "name"; n.textContent = e.exercise;
-      const t = document.createElement("div"); t.className = "detail";
-      t.textContent = `${e.sets} × ${e.reps} @ ${e.weight} kg`;
-      info.append(n, t);
       const del = document.createElement("button");
       del.className = "del"; del.textContent = "Delete";
       del.onclick = () => {
         if (confirm(`Delete ${e.exercise}?`)) {
           entries = entries.filter(x => x.id !== e.id);
-          save(entries); render();
+          save(entries); renderHistory();
         }
       };
-      row.append(info, del);
+      top.append(n, del);
+      row.appendChild(top);
+      e.sets.forEach((s, i) => {
+        const l = document.createElement("div");
+        l.className = "line";
+        l.textContent = `Set ${i + 1}: ${s.reps} × ${s.weight} kg`;
+        if (s.warmup) {
+          const t = document.createElement("span");
+          t.className = "tag"; t.textContent = "  Warm-up";
+          l.appendChild(t);
+        }
+        row.appendChild(l);
+      });
       day.appendChild(row);
     });
     box.appendChild(day);
@@ -118,18 +204,21 @@ $("form").addEventListener("submit", ev => {
     id: Date.now(),
     date: $("date").value,
     exercise: $("exercise").value.trim(),
-    sets: +$("sets").value,
-    reps: +$("reps").value,
-    weight: +$("weight").value
+    sets: formSets.map(s => ({...s}))
   });
   save(entries);
   $("exercise").value = "";
-  render();
+  showLast();
+  formSets = [{...newSet(), warmup: true}, newSet(), newSet()];
+  renderForm();
+  renderHistory();
 });
 
 $("export").onclick = () => {
-  const rows = ["date,exercise,sets,reps,weight_kg",
-    ...entries.map(e => `${e.date},"${e.exercise.replace(/"/g, '""')}",${e.sets},${e.reps},${e.weight}`)];
+  const rows = ["date,exercise,set,warmup,reps,weight_kg"];
+  entries.forEach(e => e.sets.forEach((s, i) => {
+    rows.push(`${e.date},"${e.exercise.replace(/"/g, '""')}",${i + 1},${s.warmup ? "yes" : "no"},${s.reps},${s.weight}`);
+  }));
   const blob = new Blob([rows.join("\n")], {type: "text/csv"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -137,7 +226,8 @@ $("export").onclick = () => {
   a.click();
 };
 
-render();
+renderForm();
+renderHistory();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
