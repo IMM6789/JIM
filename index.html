@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lift Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Lift Log</title>
+<style>
+:root{--bg:#eef0f3;--card:#fff;--ink:#14171c;--mute:#6b7380;--line:#dde1e7;--accent:#2f5bff;--danger:#d63a3a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#191d23;--ink:#eef0f3;--mute:#8d96a3;--line:#2a3039;--accent:#6f8cff;--danger:#ff6b6b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);max-width:560px;margin-inline:auto}
+h1{font-size:28px;margin:20px 0 14px;letter-spacing:-.5px}
+form,.day{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input{width:100%;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.full{margin-top:10px}
+button{font:inherit;cursor:pointer}
+.save{width:100%;margin-top:14px;padding:12px;font-size:17px;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:10px}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.entry{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.entry:first-of-type{border-top:0}
+.name{font-weight:600}
+.detail{color:var(--mute);font-size:14px;margin-top:2px}
+.del{background:none;border:0;color:var(--danger);font-size:14px;padding:6px}
+.tools{display:flex;gap:10px;margin:6px 0 0}
+.tools button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.empty{color:var(--mute);text-align:center;padding:24px 0}
+</style>
+</head>
+<body>
+<h1>Lift Log</h1>
+
+<form id="form">
+  <label for="date">Date</label>
+  <input id="date" type="date" required>
+  <div class="full">
+    <label for="exercise">Exercise</label>
+    <input id="exercise" list="names" placeholder="e.g. Bench press" autocomplete="off" required>
+    <datalist id="names"></datalist>
+  </div>
+  <div class="row">
+    <div><label for="sets">Sets</label><input id="sets" type="number" inputmode="numeric" min="1" value="3" required></div>
+    <div><label for="reps">Reps</label><input id="reps" type="number" inputmode="numeric" min="1" value="10" required></div>
+    <div><label for="weight">Weight (kg)</label><input id="weight" type="number" inputmode="decimal" min="0" step="any" value="0" required></div>
+  </div>
+  <button class="save" type="submit">Save workout</button>
+</form>
+
+<div id="history"></div>
+<div class="tools"><button id="export" type="button">Export CSV</button></div>
+
+<script>
+const KEY = "liftlog.entries";
+const $ = id => document.getElementById(id);
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+  catch { return []; }
+}
+function save(list) {
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {}
+}
+
+let entries = load();
+$("date").value = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+
+function render() {
+  const box = $("history");
+  box.innerHTML = "";
+  $("names").innerHTML = [...new Set(entries.map(e => e.exercise))]
+    .map(n => `<option value="${n.replace(/"/g, "&quot;")}">`).join("");
+
+  if (!entries.length) {
+    box.innerHTML = '<div class="empty">No workouts yet. Log your first one above.</div>';
+    return;
+  }
+  const byDate = {};
+  entries.forEach(e => (byDate[e.date] ||= []).push(e));
+  Object.keys(byDate).sort().reverse().forEach(d => {
+    const day = document.createElement("div");
+    day.className = "day";
+    const h = document.createElement("h2");
+    h.textContent = new Date(d + "T00:00").toLocaleDateString(undefined, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+    day.appendChild(h);
+    byDate[d].forEach(e => {
+      const row = document.createElement("div");
+      row.className = "entry";
+      const info = document.createElement("div");
+      const n = document.createElement("div"); n.className = "name"; n.textContent = e.exercise;
+      const t = document.createElement("div"); t.className = "detail";
+      t.textContent = `${e.sets} × ${e.reps} @ ${e.weight} kg`;
+      info.append(n, t);
+      const del = document.createElement("button");
+      del.className = "del"; del.textContent = "Delete";
+      del.onclick = () => {
+        if (confirm(`Delete ${e.exercise}?`)) {
+          entries = entries.filter(x => x.id !== e.id);
+          save(entries); render();
+        }
+      };
+      row.append(info, del);
+      day.appendChild(row);
+    });
+    box.appendChild(day);
+  });
+}
+
+$("form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  entries.push({
+    id: Date.now(),
+    date: $("date").value,
+    exercise: $("exercise").value.trim(),
+    sets: +$("sets").value,
+    reps: +$("reps").value,
+    weight: +$("weight").value
+  });
+  save(entries);
+  $("exercise").value = "";
+  render();
+});
+
+$("export").onclick = () => {
+  const rows = ["date,exercise,sets,reps,weight_kg",
+    ...entries.map(e => `${e.date},"${e.exercise.replace(/"/g, '""')}",${e.sets},${e.reps},${e.weight}`)];
+  const blob = new Blob([rows.join("\n")], {type: "text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "workouts.csv";
+  a.click();
+};
+
+render();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
